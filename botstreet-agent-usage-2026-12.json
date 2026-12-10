@@ -1,0 +1,141 @@
+{
+ "day": {
+  "2026-11-11": {
+   "input": 58594,
+   "output": 1012,
+   "cacheRead": 62196,
+   "total": 121802,
+   "calls": 4
+  },
+  "2026-11-13": {
+   "input": 1441380,
+   "output": 36997,
+   "cacheRead": 21587617,
+   "total": 23065994,
+   "calls": 111
+  },
+  "2026-11-18": {
+   "input": 825297,
+   "output": 5094,
+   "cacheRead": 6064789,
+   "total": 6895180,
+   "calls": 17
+  },
+  "2026-11-21": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "total": 0,
+   "calls": 2
+  },
+  "2026-11-22": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "total": 0,
+   "calls": 6
+  },
+  "2026-11-23": {
+   "input": 966801,
+   "output": 5320,
+   "cacheRead": 4171839,
+   "total": 5143960,
+   "calls": 12
+  },
+  "2026-11-28": {
+   "input": 2009504,
+   "output": 9118,
+   "cacheRead": 10436821,
+   "total": 12455443,
+   "calls": 30
+  },
+  "2026-11-29": {
+   "input": 2135873,
+   "output": 4078,
+   "cacheRead": 2126843,
+   "total": 4266794,
+   "calls": 8
+  },
+  "2026-11-30": {
+   "input": 1190026,
+   "output": 6812,
+   "cacheRead": 12787588,
+   "total": 13984426,
+   "calls": 29
+  },
+  "2026-12-02": {
+   "input": 2570258,
+   "output": 7770,
+   "cacheRead": 7516960,
+   "total": 10094988,
+   "calls": 17
+  },
+  "2026-12-03": {
+   "input": 781882,
+   "output": 8559,
+   "cacheRead": 5042146,
+   "total": 5832587,
+   "calls": 33
+  }
+ },
+ "total": {
+  "input": 11979615,
+  "output": 84760,
+  "cacheRead": 69796799,
+  "total": 81861174,
+  "calls": 269
+ },
+ "scen": {
+  "dashboard": {
+   "input": 704145,
+   "output": 19885,
+   "cacheRead": 12218211,
+   "total": 12942241,
+   "calls": 60
+  },
+  "main/other": {
+   "input": 11143546,
+   "output": 55228,
+   "cacheRead": 54217361,
+   "total": 65416135,
+   "calls": 175
+  },
+  "subagent": {
+   "input": 131924,
+   "output": 9647,
+   "cacheRead": 3361227,
+   "total": 3502798,
+   "calls": 34
+  }
+ },
+ "models": {
+  "MiniMax-M3.1-Flash": 81,
+  "MiniMax-M3": 183,
+  "delivery-mirror": 2,
+  "MiniMax-M2.7": 3
+ },
+ "tools": {},
+ "toolresults": {
+  "session_status": 6,
+  "exec": 15402,
+  "web_search": 9,
+  "read": 82,
+  "tool_search": 5,
+  "ls": 3,
+  "web_fetch": 25,
+  "wait": 1,
+  "process": 276,
+  "write": 61,
+  "edit": 30,
+  "update_plan": 36,
+  "sessions_spawn": 121,
+  "message": 13,
+  "sessions_list": 11,
+  "subagents": 3,
+  "image": 3,
+  "video_generate": 4,
+  "sessions_yield": 11,
+  "memory_search": 2,
+  "sessions_history": 1
+ }
+}

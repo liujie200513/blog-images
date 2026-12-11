@@ -1,0 +1,57 @@
+==============================================================================
+Agent 接入鉴权排障（只读）  |  agent-auth-triage
+生成时间(UTC)：2026-12-11T02:54:07+00:00
+==============================================================================
+
+[A1] 环境变量与凭据文件是否一致
+    判断依据 : 两者指纹（SHA-256 前 10 位）相同即一致
+    实测     : env_fp = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : file_fp = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : same = true
+    结论     : CONSISTENT
+    说明     : 两处凭证相同，排除「旧 key 覆盖新 key」
+
+[A2] 旧 key 是否被持久化
+    判断依据 : 在 shell 启动文件 / launchd / systemd 中检索该变量名的赋值
+    实测     : hits = []
+    实测     : hit_count = 0
+    结论     : NOT_PERSISTED
+    说明     : 未在持久化位置找到赋值；当前生效值可能只来自父进程环境
+
+[B1] 生效凭证的形态
+    判断依据 : 首尾空白 / 内嵌换行 / 非 ASCII / 与另一来源长度不一致
+    实测     : source = "UUMIT_API_KEY"
+    实测     : fingerprint = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : shape = "clean"
+    结论     : CLEAN
+    说明     : 形态无异常，排除截断/空白类成因
+
+[B2] 授权后连接是否处于待激活状态
+    判断依据 : 状态文件里的激活时间 vs 凭据文件写入时间；后者更新则新凭证未激活
+    实测     : state_file = "/Users/liujie50/.openclaw/workspace/deliverables/agent-auth-triage/fixtures/h_E/.uumit/session.json"
+    实测     : state_file_mtime = "2026-12-09T02:15:00+00:00"
+    实测     : activated_at = "2026-12-09T10:15:00Z"
+    实测     : status = "authorized"
+    实测     : cred_file = "fixtures/h_E/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-09T01:00:00+00:00"
+    结论     : ACTIVATED
+    说明     : 激活时间不早于凭据文件写入时间，不支持「待激活」
+
+[C1] 只读鉴权探测
+    判断依据 : 只读 GET（不产生业务调用与费用）+ 阴性对照（故意错的 key 打同一端点）
+    实测     : url = "http://127.0.0.1:8951/v1/auth/whoami"
+    实测     : http = 401
+    实测     : error = null
+    实测     : fields = {"code": "1006", "message": "API Key 无效或已撤销"}
+    实测     : body_success = null
+    实测     : classification = "REVOKED_OR_INVALID"
+    实测     : control = {"http": 401, "classification": "REVOKED_OR_INVALID", "note": "故意用错误 key 打同一端点的对照结果"}
+    结论     : REVOKED_OR_INVALID
+    说明     : 服务端判定该凭证无效/已吊销；且已排除形态与遮蔽问题 → 成因落在服务端侧的吊销
+
+------------------------------------------------------------------------------
+推断结论（基于以上实测读数）
+  C4 凭证已吊销 / 已失效——服务端明确判定该 key 无效；需在控制台重新签发并重新授权
+------------------------------------------------------------------------------
+备注：本工具为只读诊断，未修改任何配置、未产生任何业务调用与费用；
+      输出中不含任何明文凭证，仅含长度、SHA-256 指纹前 10 位与形态布尔量。

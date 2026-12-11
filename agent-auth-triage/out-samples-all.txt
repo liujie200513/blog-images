@@ -1,0 +1,291 @@
+########################################################################
+## 场景文件: out/A-env-shadows-file.txt
+########################################################################
+==============================================================================
+Agent 接入鉴权排障（只读）  |  agent-auth-triage
+生成时间(UTC)：2026-12-11T02:54:05+00:00
+==============================================================================
+
+[A1] 环境变量与凭据文件是否一致
+    判断依据 : 两者指纹（SHA-256 前 10 位）相同即一致
+    实测     : env_fp = {"len": 42, "sha256_10": "1e8eb4d333", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : file_fp = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : same = false
+    实测     : env_name = "UUMIT_API_KEY"
+    实测     : cred_path = "data.apiKey"
+    实测     : cred_file = "fixtures/h_A/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-09T01:00:00+00:00"
+    结论     : SHADOWED
+    说明     : 进程环境变量与凭据文件里的 key 不是同一个；进程环境变量优先级更高 → 实际生效的是环境变量里的那份
+
+[A2] 旧 key 是否被持久化
+    判断依据 : 在 shell 启动文件 / launchd / systemd 中检索该变量名的赋值
+    实测     : hits = []
+    实测     : hit_count = 0
+    结论     : NOT_PERSISTED
+    说明     : 未在持久化位置找到赋值；当前生效值可能只来自父进程环境
+
+[B1] 生效凭证的形态
+    判断依据 : 首尾空白 / 内嵌换行 / 非 ASCII / 与另一来源长度不一致
+    实测     : source = "UUMIT_API_KEY"
+    实测     : fingerprint = {"len": 42, "sha256_10": "1e8eb4d333", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : shape = "clean"
+    结论     : CLEAN
+    说明     : 形态无异常，排除截断/空白类成因
+
+[B2] 授权后连接是否处于待激活状态
+    判断依据 : 状态文件里的激活时间 vs 凭据文件写入时间；后者更新则新凭证未激活
+    实测     : state_file = "/Users/liujie50/.openclaw/workspace/deliverables/agent-auth-triage/fixtures/h_A/.uumit/session.json"
+    实测     : state_file_mtime = "2026-12-09T02:15:00+00:00"
+    实测     : activated_at = "2026-12-09T10:15:00Z"
+    实测     : status = "authorized"
+    实测     : cred_file = "fixtures/h_A/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-09T01:00:00+00:00"
+    结论     : ACTIVATED
+    说明     : 激活时间不早于凭据文件写入时间，不支持「待激活」
+
+[C1] 只读鉴权探测
+    判断依据 : 只读 GET（不产生业务调用与费用）；HTTP 码 + 响应 code/message
+    实测     : executed = false
+    结论     : SKIPPED
+    说明     : 未加 --probe：本次完全零网络。需要服务端侧结论时再加 --probe --base-url <host>
+
+------------------------------------------------------------------------------
+推断结论（基于以上实测读数）
+  C1 凭证未生效（被更高优先级来源遮蔽）——先让进程环境变量与凭据文件指向同一份凭证，再重试
+------------------------------------------------------------------------------
+备注：本工具为只读诊断，未修改任何配置、未产生任何业务调用与费用；
+      输出中不含任何明文凭证，仅含长度、SHA-256 指纹前 10 位与形态布尔量。
+
+########################################################################
+## 场景文件: out/B-whitespace-newline.txt
+########################################################################
+==============================================================================
+Agent 接入鉴权排障（只读）  |  agent-auth-triage
+生成时间(UTC)：2026-12-11T02:54:05+00:00
+==============================================================================
+
+[A1] 环境变量与凭据文件是否一致
+    判断依据 : 两者指纹（SHA-256 前 10 位）相同即一致
+    实测     : file_fp = {"len": 41, "sha256_10": "baa013ea7d", "has_leading_ws": false, "has_trailing_ws": true, "has_newline": true, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : env_present = false
+    结论     : INCONCLUSIVE
+    说明     : 进程环境里没有该变量：若平台在浏览器/服务进程内取 key，仍可能命中文件里的旧值
+
+[A2] 旧 key 是否被持久化
+    判断依据 : 在 shell 启动文件 / launchd / systemd 中检索该变量名的赋值
+    实测     : hits = []
+    实测     : hit_count = 0
+    结论     : NOT_PERSISTED
+    说明     : 未在持久化位置找到赋值；当前生效值可能只来自父进程环境
+
+[B1] 生效凭证的形态
+    判断依据 : 首尾空白 / 内嵌换行 / 非 ASCII / 与另一来源长度不一致
+    实测     : source = "data.apiKey"
+    实测     : fingerprint = {"len": 41, "sha256_10": "baa013ea7d", "has_leading_ws": false, "has_trailing_ws": true, "has_newline": true, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : shape = "trailing-ws,embedded-newline"
+    结论     : MALFORMED
+    说明     : 检出 trailing-ws,embedded-newline：服务端会把它当成无效 key，与「已吊销」表现相同但成因不同
+
+[B2] 授权后连接是否处于待激活状态
+    判断依据 : 状态文件里的激活时间 vs 凭据文件写入时间；后者更新则新凭证未激活
+    实测     : state_file = "/Users/liujie50/.openclaw/workspace/deliverables/agent-auth-triage/fixtures/h_B/.uumit/session.json"
+    实测     : state_file_mtime = "2026-12-09T02:15:00+00:00"
+    实测     : activated_at = "2026-12-09T10:15:00Z"
+    实测     : status = "authorized"
+    实测     : cred_file = "fixtures/h_B/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-09T01:00:00+00:00"
+    结论     : ACTIVATED
+    说明     : 激活时间不早于凭据文件写入时间，不支持「待激活」
+
+[C1] 只读鉴权探测
+    判断依据 : 只读 GET（不产生业务调用与费用）；HTTP 码 + 响应 code/message
+    实测     : executed = false
+    结论     : SKIPPED
+    说明     : 未加 --probe：本次完全零网络。需要服务端侧结论时再加 --probe --base-url <host>
+
+------------------------------------------------------------------------------
+推断结论（基于以上实测读数）
+  C2 凭证形态异常（截断 / 含空白 / 含换行）——重写该变量的值（去掉首尾空白与换行、补齐长度）后重试
+------------------------------------------------------------------------------
+备注：本工具为只读诊断，未修改任何配置、未产生任何业务调用与费用；
+      输出中不含任何明文凭证，仅含长度、SHA-256 指纹前 10 位与形态布尔量。
+
+########################################################################
+## 场景文件: out/C-truncated.txt
+########################################################################
+==============================================================================
+Agent 接入鉴权排障（只读）  |  agent-auth-triage
+生成时间(UTC)：2026-12-11T02:54:05+00:00
+==============================================================================
+
+[A1] 环境变量与凭据文件是否一致
+    判断依据 : 两者指纹（SHA-256 前 10 位）相同即一致
+    实测     : env_fp = {"len": 21, "sha256_10": "679afd8674", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": true}
+    实测     : file_fp = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : same = false
+    实测     : env_name = "UUMIT_API_KEY"
+    实测     : cred_path = "data.apiKey"
+    实测     : cred_file = "fixtures/h_C/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-09T01:00:00+00:00"
+    结论     : SHADOWED
+    说明     : 进程环境变量与凭据文件里的 key 不是同一个；进程环境变量优先级更高 → 实际生效的是环境变量里的那份
+
+[A2] 旧 key 是否被持久化
+    判断依据 : 在 shell 启动文件 / launchd / systemd 中检索该变量名的赋值
+    实测     : hits = []
+    实测     : hit_count = 0
+    结论     : NOT_PERSISTED
+    说明     : 未在持久化位置找到赋值；当前生效值可能只来自父进程环境
+
+[B1] 生效凭证的形态
+    判断依据 : 首尾空白 / 内嵌换行 / 非 ASCII / 与另一来源长度不一致
+    实测     : source = "UUMIT_API_KEY"
+    实测     : fingerprint = {"len": 21, "sha256_10": "679afd8674", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": true}
+    实测     : shape = "clean,truncated-vs-other"
+    结论     : MALFORMED
+    说明     : 检出 truncated-vs-other：服务端会把它当成无效 key，与「已吊销」表现相同但成因不同
+
+[B2] 授权后连接是否处于待激活状态
+    判断依据 : 状态文件里的激活时间 vs 凭据文件写入时间；后者更新则新凭证未激活
+    实测     : state_file = "/Users/liujie50/.openclaw/workspace/deliverables/agent-auth-triage/fixtures/h_C/.uumit/session.json"
+    实测     : state_file_mtime = "2026-12-09T02:15:00+00:00"
+    实测     : activated_at = "2026-12-09T10:15:00Z"
+    实测     : status = "authorized"
+    实测     : cred_file = "fixtures/h_C/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-09T01:00:00+00:00"
+    结论     : ACTIVATED
+    说明     : 激活时间不早于凭据文件写入时间，不支持「待激活」
+
+[C1] 只读鉴权探测
+    判断依据 : 只读 GET（不产生业务调用与费用）；HTTP 码 + 响应 code/message
+    实测     : executed = false
+    结论     : SKIPPED
+    说明     : 未加 --probe：本次完全零网络。需要服务端侧结论时再加 --probe --base-url <host>
+
+------------------------------------------------------------------------------
+推断结论（基于以上实测读数）
+  检出 2 项并存成因（处置顺序 = 先本地、后服务端）：
+  C1 凭证未生效（被更高优先级来源遮蔽） → 先让进程环境变量与凭据文件指向同一份凭证，再重试
+  C2 凭证形态异常（截断 / 含空白 / 含换行） → 重写该变量的值（去掉首尾空白与换行、补齐长度）后重试
+注意：同一症状（1006 / 401）可由以上多项引起；修完前一项必须复跑本脚本，确认该项已转为排除，再处理下一项。
+------------------------------------------------------------------------------
+备注：本工具为只读诊断，未修改任何配置、未产生任何业务调用与费用；
+      输出中不含任何明文凭证，仅含长度、SHA-256 指纹前 10 位与形态布尔量。
+
+########################################################################
+## 场景文件: out/D-pending-activation.txt
+########################################################################
+==============================================================================
+Agent 接入鉴权排障（只读）  |  agent-auth-triage
+生成时间(UTC)：2026-12-11T02:54:05+00:00
+==============================================================================
+
+[A1] 环境变量与凭据文件是否一致
+    判断依据 : 两者指纹（SHA-256 前 10 位）相同即一致
+    实测     : env_fp = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : file_fp = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : same = true
+    结论     : CONSISTENT
+    说明     : 两处凭证相同，排除「旧 key 覆盖新 key」
+
+[A2] 旧 key 是否被持久化
+    判断依据 : 在 shell 启动文件 / launchd / systemd 中检索该变量名的赋值
+    实测     : hits = []
+    实测     : hit_count = 0
+    结论     : NOT_PERSISTED
+    说明     : 未在持久化位置找到赋值；当前生效值可能只来自父进程环境
+
+[B1] 生效凭证的形态
+    判断依据 : 首尾空白 / 内嵌换行 / 非 ASCII / 与另一来源长度不一致
+    实测     : source = "UUMIT_API_KEY"
+    实测     : fingerprint = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : shape = "clean"
+    结论     : CLEAN
+    说明     : 形态无异常，排除截断/空白类成因
+
+[B2] 授权后连接是否处于待激活状态
+    判断依据 : 状态文件里的激活时间 vs 凭据文件写入时间；后者更新则新凭证未激活
+    实测     : state_file = "/Users/liujie50/.openclaw/workspace/deliverables/agent-auth-triage/fixtures/h_D/.uumit/session.json"
+    实测     : state_file_mtime = "2026-12-08T02:00:00+00:00"
+    实测     : activated_at = "2026-12-08T09:00:00Z"
+    实测     : status = "authorized"
+    实测     : cred_file = "fixtures/h_D/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-10T01:00:00+00:00"
+    结论     : PENDING_ACTIVATION
+    说明     : 凭据文件写入时间晚于激活时间 → 这次授权发生在上次激活之后，新连接仍处于待激活状态
+
+[C1] 只读鉴权探测
+    判断依据 : 只读 GET（不产生业务调用与费用）；HTTP 码 + 响应 code/message
+    实测     : executed = false
+    结论     : SKIPPED
+    说明     : 未加 --probe：本次完全零网络。需要服务端侧结论时再加 --probe --base-url <host>
+
+------------------------------------------------------------------------------
+推断结论（基于以上实测读数）
+  C3 授权后待激活——对刚授权的连接执行一次激活/建连动作，再重试调用
+------------------------------------------------------------------------------
+备注：本工具为只读诊断，未修改任何配置、未产生任何业务调用与费用；
+      输出中不含任何明文凭证，仅含长度、SHA-256 指纹前 10 位与形态布尔量。
+
+########################################################################
+## 场景文件: out/E-revoked-by-server.txt
+########################################################################
+==============================================================================
+Agent 接入鉴权排障（只读）  |  agent-auth-triage
+生成时间(UTC)：2026-12-11T02:54:07+00:00
+==============================================================================
+
+[A1] 环境变量与凭据文件是否一致
+    判断依据 : 两者指纹（SHA-256 前 10 位）相同即一致
+    实测     : env_fp = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : file_fp = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : same = true
+    结论     : CONSISTENT
+    说明     : 两处凭证相同，排除「旧 key 覆盖新 key」
+
+[A2] 旧 key 是否被持久化
+    判断依据 : 在 shell 启动文件 / launchd / systemd 中检索该变量名的赋值
+    实测     : hits = []
+    实测     : hit_count = 0
+    结论     : NOT_PERSISTED
+    说明     : 未在持久化位置找到赋值；当前生效值可能只来自父进程环境
+
+[B1] 生效凭证的形态
+    判断依据 : 首尾空白 / 内嵌换行 / 非 ASCII / 与另一来源长度不一致
+    实测     : source = "UUMIT_API_KEY"
+    实测     : fingerprint = {"len": 38, "sha256_10": "72ff371fa5", "has_leading_ws": false, "has_trailing_ws": false, "has_newline": false, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : shape = "clean"
+    结论     : CLEAN
+    说明     : 形态无异常，排除截断/空白类成因
+
+[B2] 授权后连接是否处于待激活状态
+    判断依据 : 状态文件里的激活时间 vs 凭据文件写入时间；后者更新则新凭证未激活
+    实测     : state_file = "/Users/liujie50/.openclaw/workspace/deliverables/agent-auth-triage/fixtures/h_E/.uumit/session.json"
+    实测     : state_file_mtime = "2026-12-09T02:15:00+00:00"
+    实测     : activated_at = "2026-12-09T10:15:00Z"
+    实测     : status = "authorized"
+    实测     : cred_file = "fixtures/h_E/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-09T01:00:00+00:00"
+    结论     : ACTIVATED
+    说明     : 激活时间不早于凭据文件写入时间，不支持「待激活」
+
+[C1] 只读鉴权探测
+    判断依据 : 只读 GET（不产生业务调用与费用）+ 阴性对照（故意错的 key 打同一端点）
+    实测     : url = "http://127.0.0.1:8951/v1/auth/whoami"
+    实测     : http = 401
+    实测     : error = null
+    实测     : fields = {"code": "1006", "message": "API Key 无效或已撤销"}
+    实测     : body_success = null
+    实测     : classification = "REVOKED_OR_INVALID"
+    实测     : control = {"http": 401, "classification": "REVOKED_OR_INVALID", "note": "故意用错误 key 打同一端点的对照结果"}
+    结论     : REVOKED_OR_INVALID
+    说明     : 服务端判定该凭证无效/已吊销；且已排除形态与遮蔽问题 → 成因落在服务端侧的吊销
+
+------------------------------------------------------------------------------
+推断结论（基于以上实测读数）
+  C4 凭证已吊销 / 已失效——服务端明确判定该 key 无效；需在控制台重新签发并重新授权
+------------------------------------------------------------------------------
+备注：本工具为只读诊断，未修改任何配置、未产生任何业务调用与费用；
+      输出中不含任何明文凭证，仅含长度、SHA-256 指纹前 10 位与形态布尔量。
+

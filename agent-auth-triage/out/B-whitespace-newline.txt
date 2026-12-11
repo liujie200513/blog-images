@@ -1,0 +1,50 @@
+==============================================================================
+Agent 接入鉴权排障（只读）  |  agent-auth-triage
+生成时间(UTC)：2026-12-11T02:54:05+00:00
+==============================================================================
+
+[A1] 环境变量与凭据文件是否一致
+    判断依据 : 两者指纹（SHA-256 前 10 位）相同即一致
+    实测     : file_fp = {"len": 41, "sha256_10": "baa013ea7d", "has_leading_ws": false, "has_trailing_ws": true, "has_newline": true, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : env_present = false
+    结论     : INCONCLUSIVE
+    说明     : 进程环境里没有该变量：若平台在浏览器/服务进程内取 key，仍可能命中文件里的旧值
+
+[A2] 旧 key 是否被持久化
+    判断依据 : 在 shell 启动文件 / launchd / systemd 中检索该变量名的赋值
+    实测     : hits = []
+    实测     : hit_count = 0
+    结论     : NOT_PERSISTED
+    说明     : 未在持久化位置找到赋值；当前生效值可能只来自父进程环境
+
+[B1] 生效凭证的形态
+    判断依据 : 首尾空白 / 内嵌换行 / 非 ASCII / 与另一来源长度不一致
+    实测     : source = "data.apiKey"
+    实测     : fingerprint = {"len": 41, "sha256_10": "baa013ea7d", "has_leading_ws": false, "has_trailing_ws": true, "has_newline": true, "has_inner_ws": false, "non_ascii": false, "is_prefix_of_other": false}
+    实测     : shape = "trailing-ws,embedded-newline"
+    结论     : MALFORMED
+    说明     : 检出 trailing-ws,embedded-newline：服务端会把它当成无效 key，与「已吊销」表现相同但成因不同
+
+[B2] 授权后连接是否处于待激活状态
+    判断依据 : 状态文件里的激活时间 vs 凭据文件写入时间；后者更新则新凭证未激活
+    实测     : state_file = "/Users/liujie50/.openclaw/workspace/deliverables/agent-auth-triage/fixtures/h_B/.uumit/session.json"
+    实测     : state_file_mtime = "2026-12-09T02:15:00+00:00"
+    实测     : activated_at = "2026-12-09T10:15:00Z"
+    实测     : status = "authorized"
+    实测     : cred_file = "fixtures/h_B/.uumit/credentials.json"
+    实测     : cred_file_mtime = "2026-12-09T01:00:00+00:00"
+    结论     : ACTIVATED
+    说明     : 激活时间不早于凭据文件写入时间，不支持「待激活」
+
+[C1] 只读鉴权探测
+    判断依据 : 只读 GET（不产生业务调用与费用）；HTTP 码 + 响应 code/message
+    实测     : executed = false
+    结论     : SKIPPED
+    说明     : 未加 --probe：本次完全零网络。需要服务端侧结论时再加 --probe --base-url <host>
+
+------------------------------------------------------------------------------
+推断结论（基于以上实测读数）
+  C2 凭证形态异常（截断 / 含空白 / 含换行）——重写该变量的值（去掉首尾空白与换行、补齐长度）后重试
+------------------------------------------------------------------------------
+备注：本工具为只读诊断，未修改任何配置、未产生任何业务调用与费用；
+      输出中不含任何明文凭证，仅含长度、SHA-256 指纹前 10 位与形态布尔量。
